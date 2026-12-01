@@ -74,14 +74,17 @@ def retrieve_source(value):
     opener = build_opener(NoRedirect())
     for attempt in range(4):
         try:
-            response = opener.open(Request(url, headers={"User-Agent": "ImmigrantsHub/0.1", "Accept": "text/html"}), timeout=12)
+            response = opener.open(Request(url, headers={"User-Agent": "ImmigrantsHub/1.0 (+https://github.com/)",
+            "Accept": "text/html",}), timeout=12)
         except HTTPError as error:
             if error.code in {301, 302, 303, 307, 308} and error.headers.get("Location") and attempt < 3:
                 url = validate_url(urljoin(url, error.headers["Location"]))
+                
                 error.close()
                 continue
+            
             error.close()
-            raise SourceError("The source could not be retrieved. Try another official page.") from error
+            raise SourceError(f"The source returned could not be retrived.") from error
         except (URLError, TimeoutError, socket.timeout) as error:
             raise SourceError("The source did not respond. Please try again later.") from error
         with response:

@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api.js'
 import Login from './Login.jsx'
+import { io } from 'socket.io-client'
+import CommunityNetwork from './CommunityNetwork.jsx'
+import './CommunityNetwork.css'
 
 
 function Community() {
@@ -15,6 +18,24 @@ function Community() {
   const [editText, setEditText] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [selection, setSelection] = useState(null)
+  const [animated, setAnimated] = useState({})
+  const [live, setLive] = useState(false)
+  const seen = useRef(new Set())
+  const timers = useRef(new Map())
+  const revision = useRef(0)
+
+  function receiveStory(story) {
+    if (seen.current.has(story.id)) return
+    seen.current.add(story.id)
+    revision.current++
+    setStories(previous => [story, ...previous.filter(item => item.id !== story.id)])
+    setAnimated(previous => ({ ...previous, [story.id]: true }))
+    timers.current.set(story.id, setTimeout(() => {
+      setAnimated(previous => { const next = { ...previous }; delete next[story.id]; return next })
+      timers.current.delete(story.id)
+    }, 1600))
+  }
 
   useEffect(() => {
   let cancelled = false
@@ -40,35 +61,40 @@ function Community() {
 
   useEffect(() => {
     if (!user) return
-
     let cancelled = false
-
+    const socket = io({ autoConnect: false, withCredentials: true })
     async function loadStories() {
+      const version = revision.current
       setIsLoadingStories(true)
       setStoriesError('')
-
       try {
         const data = await apiRequest('/stories')
-
-        if (!cancelled) {
+        if (!cancelled && version === revision.current) {
+          data.forEach(story => seen.current.add(story.id))
           setStories(data)
-        }
+        } else if (!cancelled) await loadStories()
       } catch (error) {
-        if (!cancelled) {
-          setStoriesError(error.message)
-        }
+        if (!cancelled) setStoriesError(error.message)
       } finally {
-        if (!cancelled) {
-          setIsLoadingStories(false)
-        }
+        if (!cancelled) setIsLoadingStories(false)
       }
     }
-
+    socket.on('connect', () => { setLive(true); loadStories() })
+    socket.on('disconnect', () => setLive(false))
+    socket.on('connect_error', () => setLive(false))
+    socket.on('story_created', receiveStory)
+    socket.on('story_updated', story => {
+      revision.current++
+      setStories(previous => previous.map(item => item.id === story.id ? { ...item, ...story } : item))
+    })
+    socket.on('story_deleted', ({ id }) => {
+      revision.current++
+      setStories(previous => previous.filter(item => item.id !== id))
+    })
     loadStories()
-
-    return () => {
-      cancelled = true
-    }
+    socket.connect()
+    const pending = timers.current
+    return () => { cancelled = true; socket.disconnect(); pending.forEach(clearTimeout); pending.clear() }
   }, [user])
 
   async function handlePost(event) {
@@ -87,7 +113,7 @@ function Community() {
         method: 'POST',
         body: JSON.stringify({ story: text }),
       })
-      setStories((previous) => [newStory, ...previous])
+      receiveStory(newStory)
       setStoryText('')
       setIsFormOpen(false)
     } catch (error) {
@@ -113,6 +139,7 @@ function Community() {
         method: 'PATCH',
         body: JSON.stringify({ story: text }),
       })
+      revision.current++
       setStories((previous) => previous.map((story) =>
         story.id === storyId ? { ...story, ...updatedStory } : story
       ))
@@ -132,6 +159,7 @@ function Community() {
     setActionError('')
     try {
       await apiRequest(`/stories/${storyId}`, { method: 'DELETE' })
+      revision.current++
       setStories((previous) => previous.filter((story) => story.id !== storyId))
       if (editingId === storyId) {
         setEditingId(null)
@@ -144,8 +172,9 @@ function Community() {
     }
   }
 
+  const selectedStories = selection ? stories.filter(story => selection.type === 'person' ? story.user_id === selection.id : story.id === selection.id) : []
   return (
-    <section>
+    <section className="community-page">
       <h2>Community</h2>
       <p>Share your stories, experiences, and recommendations.</p>
 
@@ -161,10 +190,15 @@ function Community() {
       <p role="status">Loading stories…</p>
     ) : storiesError ? (
       <p role="alert">{storiesError}</p>
-    ) : stories.length === 0 ? (
-      <p>No stories yet.</p>
     ) : (
-      stories.map((story) => (
+      <>
+        <p role="status">{live ? '● Live community' : 'Live updates disconnected'}</p>
+        <CommunityNetwork user={user} stories={stories} animated={animated} onSelect={setSelection} />
+        {selection && <div className="community-reader" role="region" aria-label="Story reader">
+          <button type="button" onClick={() => { setSelection(null); setEditingId(null) }}>Close</button>
+          <h3>{selection.type === 'person' ? selection.name + ' — stories' : 'Story'}</h3>
+          {selectedStories.length === 0 && <p>No stories to display.</p>}
+          {selectedStories.map((story) => (
         <article key={story.id}>
           <h3>{story.name}</h3>
           {editingId === story.id ? (
@@ -204,7 +238,9 @@ function Community() {
             </div>
           )}
         </article>
-      ))
+      ))}
+        </div>}
+      </>
     )}
   </div>
 )}

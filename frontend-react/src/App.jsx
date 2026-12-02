@@ -9,7 +9,7 @@ const sections = {
     description: 'Share your stories, experiences, and recommendations.',
   },
   resources: {
-    title: 'Resources',
+    title: 'Discover',
     description: 'Find documents and articles explained in simple language.',
   },
   directory: {
@@ -24,19 +24,18 @@ function App() {
 
   return (
     <>
-      <header>
-        <h1>Immigrants Hub</h1>
-       <p>Connect, find useful resources, and discover African businesses across the U.S.</p>
+      <header className="hub-header">
+        <h1>THE HUB</h1>
 
         <nav aria-label="Main navigation">
-          {Object.entries(sections).map(([key, section]) => (
+          {['resources', 'community', 'directory'].map((key) => (
             <button
               key={key}
               type="button"
               aria-pressed={activeSection === key}
               onClick={() => setActiveSection(key)}
             >
-              {section.title}
+              {sections[key].title}
             </button>
           ))}
         </nav>

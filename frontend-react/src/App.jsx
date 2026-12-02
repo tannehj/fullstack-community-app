@@ -19,7 +19,7 @@ const sections = {
 }
 
 function App() {
-  const [activeSection, setActiveSection] = useState('community')
+  const [activeSection, setActiveSection] = useState('resources')
   const currentSection = sections[activeSection]
 
   return (

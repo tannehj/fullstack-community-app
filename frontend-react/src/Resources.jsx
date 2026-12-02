@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiRequest } from './api.js'
+import Welcome from './Welcome.jsx'
 
 function Resources() {
   const [showWelcome, setShowWelcome] = useState(true)
@@ -47,15 +48,7 @@ function Resources() {
   }
 
   if (showWelcome) {
-    return (
-      <section aria-labelledby="welcome-heading">
-        <h2 id="welcome-heading">Welcome to The Hub</h2>
-        <p>Discover, understand, and navigate everyday life in America.</p>
-        <button type="button" onClick={() => setShowWelcome(false)}>
-          Get Started
-        </button>
-      </section>
-    )
+    return <Welcome onGetStarted={() => setShowWelcome(false)} />
   }
 
   return (

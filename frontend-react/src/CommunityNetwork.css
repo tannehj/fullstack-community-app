@@ -18,3 +18,8 @@
 .network-story-index{display:flex;flex-wrap:wrap;padding:8px;max-height:130px;overflow:auto}
 @media(max-width:600px){.community-page{padding:14px}.community-reader{position:fixed;inset:auto 0 0;max-height:80vh;overflow:auto;z-index:20;box-shadow:0 -8px 40px #323B2A33}}
 @media(prefers-reduced-motion:reduce){.network-pulse,.network-emerge{animation:none}}
+
+/* COM-010: expand only the Community page to the available viewport. */
+main:has(> .community-page){width:calc(100% - 40px);max-width:none;grid-template-columns:minmax(0,1fr)}
+.community-page,.community-network{min-width:0}
+@media(max-width:600px){main:has(> .community-page){width:calc(100% - 16px)}}

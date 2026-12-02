@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask import session
+from flask_socketio import SocketIO, join_room
 from resources import resources
 
 load_dotenv() #lRead the .env file and make
@@ -86,6 +87,15 @@ if frontend_origin:
 CORS(app,
      origins=allowed_origins,
      supports_credentials=True)
+
+socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=allowed_origins + ["http://localhost:5173", "http://127.0.0.1:5173"] if not is_production else allowed_origins)
+
+@socketio.on("connect")
+def community_connect(auth=None):
+    if not session.get("user_id"):
+        return False
+    join_room("community")
+    join_room(f"user:{session['user_id']}")
 
 LOGIN_ACCOUNT_ATTEMPT_LIMIT = 10
 LOGIN_IP_ATTEMPT_LIMIT = 30
@@ -349,13 +359,15 @@ def create_story():
      conn.commit()
      conn.close()
 
-     return jsonify({
+     payload = {
     "id": new_story[0],
     "name": registered_name[0],
     "story": new_story[1],
     "created_at": new_story[2].isoformat(),
     "user_id":new_story[3]
-}), 201
+     }
+     socketio.emit("story_created", payload, to="community")
+     return jsonify(payload), 201
 
 @app.route("/register", methods=["POST"])
 def register():
@@ -484,7 +496,10 @@ def app_login():
 @app.route("/logout", methods=["POST"])
 
 def logout():
-    session.pop("user_id", None)
+    user_id = session.pop("user_id", None)
+    if user_id:
+        for sid, _ in list(socketio.server.manager.get_participants("/", f"user:{user_id}")):
+            socketio.server.disconnect(sid, namespace="/")
     return jsonify({"message": "Logged out successfully"}), 200
 
 @app.route("/current-user", methods=["GET"])
@@ -550,6 +565,7 @@ def delete_story(story_id):
     conn.commit()
     conn.close()
 
+    socketio.emit("story_deleted", {"id": story_id}, to="community")
     return jsonify({"message": "Story deleted"}), 200
 
 @app.route("/stories/<int:story_id>", methods=["PATCH"])
@@ -614,12 +630,14 @@ def update_story(story_id):
         updated_story = cursor.fetchone()
         conn.commit()
 
-        return jsonify({
+        payload = {
             "id": updated_story[0],
             "story": updated_story[1],
-            "created_at": updated_story[2],
+            "created_at": updated_story[2].isoformat(),
             "user_id": updated_story[3]
-        }), 200
+        }
+        socketio.emit("story_updated", payload, to="community")
+        return jsonify(payload), 200
 
     except Exception:
         conn.rollback()
@@ -636,4 +654,4 @@ def update_story(story_id):
 
 
 if __name__== "__main__":
-     app.run(debug=True, port=5000)
+     socketio.run(app, debug=True, port=5000, allow_unsafe_werkzeug=True)

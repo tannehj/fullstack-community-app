@@ -4,24 +4,40 @@ import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide } 
 export default function CommunityNetwork({ user, stories, animated, onSelect }) {
   const container = useRef(null)
   const [width, setWidth] = useState(760)
+  const [viewportHeight, setViewportHeight] = useState(window.innerHeight)
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.floor(entry.contentRect.width))))
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(1, Math.floor(entry.contentRect.width))))
     observer.observe(container.current)
-    return () => observer.disconnect()
+    const resize = () => setViewportHeight(window.innerHeight)
+    window.addEventListener('resize', resize)
+    return () => { observer.disconnect(); window.removeEventListener('resize', resize) }
   }, [])
   const people = useMemo(() => {
     const authors = new Map([[user.id, { id: user.id, name: user.name }]])
     for (const story of stories) if (!authors.has(story.user_id) && authors.size < 10) authors.set(story.user_id, { id: story.user_id, name: story.name })
     return [...authors.values()]
   }, [user, stories])
-  const height = width < 520 ? Math.max(400, people.length * 90) : 480
+  const height = width < 520 ? Math.max(400, viewportHeight * .65, people.length * 100) : Math.max(480, viewportHeight - 230)
   const layout = useMemo(() => {
     const nodes = people.map(person => ({ ...person }))
     const links = []
     for (let i = 0; i < nodes.length; i++) for (const j of [i + 1, i + 3]) if (j < nodes.length) links.push({ source: nodes[i].id, target: nodes[j].id })
-    const simulation = forceSimulation(nodes).force('link', forceLink(links).id(node => node.id).distance(width < 520 ? 120 : 170)).force('charge', forceManyBody().strength(-420)).force('center', forceCenter(width / 2, height / 2)).force('collision', forceCollide(65)).stop()
+    const distance = Math.max(110, Math.min(width * .55, Math.sqrt(width * height / Math.max(nodes.length, 2)) * .85))
+    const simulation = forceSimulation(nodes).force('link', forceLink(links).id(node => node.id).distance(distance)).force('charge', forceManyBody().strength(-Math.max(420, distance * 5))).force('center', forceCenter(width / 2, height / 2)).force('collision', forceCollide(65)).stop()
     simulation.tick(220)
-    nodes.forEach(node => { node.x = Math.max(42, Math.min(width - 42, node.x)); node.y = Math.max(42, Math.min(height - 55, node.y)) })
+    // Fit the entire graph into the available canvas, preserving node sizes.
+    const minX = Math.min(...nodes.map(node => node.x))
+    const maxX = Math.max(...nodes.map(node => node.x))
+    const minY = Math.min(...nodes.map(node => node.y))
+    const maxY = Math.max(...nodes.map(node => node.y))
+    const padX = Math.min(76, width * .23)
+    const padY = 76
+    const scaleX = maxX > minX ? (width - 2 * padX) / (maxX - minX) : 1
+    const scaleY = maxY > minY ? (height - 2 * padY) / (maxY - minY) : 1
+    nodes.forEach(node => {
+      node.x = maxX > minX ? padX + (node.x - minX) * scaleX : width / 2
+      node.y = maxY > minY ? padY + (node.y - minY) * scaleY : height / 2
+    })
     return { nodes, links }
   }, [people, width, height])
   const activate = (event, selection) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(selection) } }
@@ -32,8 +48,8 @@ export default function CommunityNetwork({ user, stories, animated, onSelect }) 
         const latest = stories.find(story => story.user_id === node.id)
         const edge = layout.links.find(link => link.source.id === node.id) || layout.links.find(link => link.target.id === node.id)
         const other = edge ? (edge.source.id === node.id ? edge.target : edge.source) : { x: node.x, y: node.y + 120 }
-        const x = node.x + (other.x - node.x) * .42
-        const y = node.y + (other.y - node.y) * .42
+        const x = node.x + (other.x - node.x) * .38
+        const y = node.y + (other.y - node.y) * .38
         const person = { type: 'person', id: node.id, name: node.name }
         return <g key={node.id}>
           {latest && animated[latest.id] && <line key={latest.id} x1={node.x} y1={node.y} x2={x} y2={y} className="network-pulse" pathLength="1" />}

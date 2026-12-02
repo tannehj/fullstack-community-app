@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apiRequest } from './api.js'
 
 function Resources() {
+  const [showWelcome, setShowWelcome] = useState(true)
   const [sourceUrl, setSourceUrl] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -43,6 +44,18 @@ function Resources() {
     } finally {
       setIsLoading(false)
     }
+  }
+
+  if (showWelcome) {
+    return (
+      <section aria-labelledby="welcome-heading">
+        <h2 id="welcome-heading">Welcome to The Hub</h2>
+        <p>Discover, understand, and navigate everyday life in America.</p>
+        <button type="button" onClick={() => setShowWelcome(false)}>
+          Get Started
+        </button>
+      </section>
+    )
   }
 
   return (

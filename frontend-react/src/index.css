@@ -209,3 +209,77 @@ section p {
   opacity: .6;
   cursor: wait;
 }
+
+/* The Hub header and navigation */
+.hub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 24px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: #E7E1D2;
+  color: #242820;
+}
+
+.hub-header h1 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.hub-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  font-weight: 400;
+}
+
+.hub-header nav button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #D4D6C7;
+  color: #242820;
+  font: inherit;
+  cursor: pointer;
+  transition: none;
+}
+
+.hub-header nav button[aria-pressed="true"] {
+  background: #C6CAB7;
+  color: #242820;
+}
+
+.hub-header nav button:hover {
+  background: #C6CAB7;
+  transform: none;
+}
+
+.hub-header nav button:focus-visible {
+  outline: 2px solid #323B2A;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .hub-header {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .hub-header nav {
+    gap: 6px;
+  }
+
+  .hub-header nav button {
+    padding: 8px 12px;
+    font-size: 0.9rem;
+  }
+}

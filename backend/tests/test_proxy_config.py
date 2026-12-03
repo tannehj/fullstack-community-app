@@ -1,7 +1,10 @@
+from textwrap import dedent
 import os
 from pathlib import Path
 import subprocess
 import sys
+
+
 
 
 BACKEND_DIRECTORY = Path(__file__).resolve().parents[1]
@@ -21,51 +24,52 @@ def import_app(app_env, trusted_proxy_count=None):
         [
             sys.executable,
             "-c",
-           """
-            from app import app
-            from flask import request
+            dedent("""
+                from app import app
+                from flask import request
 
-            app.add_url_rule(
-                "/proxy-test",
-                "proxy_test",
-                lambda: {
-                    "ip": request.remote_addr,
-                    "scheme": request.scheme
-                }
-            )
+                app.add_url_rule(
+                    "/proxy-test",
+                    "proxy_test",
+                    lambda: {
+                        "ip": request.remote_addr,
+                        "scheme": request.scheme
+                    }
+                )
 
-            client = app.test_client()
+                client = app.test_client()
 
-            response = client.get(
-                "/proxy-test",
-                headers={
-                    "X-Forwarded-For": "203.0.113.10",
-                    "X-Forwarded-Proto": "https"
-                }
-            )
+                response = client.get(
+                    "/proxy-test",
+                    headers={
+                        "X-Forwarded-For": "203.0.113.10",
+                        "X-Forwarded-Proto": "https"
+                    }
+                )
 
-            print(response.get_json())
-            from app import socketio
+                print(response.get_json())
 
-            original_handler = socketio.server.handle_request
+                from app import socketio
 
-            def inspect_request(environ, start_response):
-                print({
-                    "ip": environ.get("REMOTE_ADDR"),
-                    "scheme": environ.get("wsgi.url_scheme")
-                })
-                return original_handler(environ, start_response)
+                original_handler = socketio.server.handle_request
 
-            socketio.server.handle_request = inspect_request
+                def inspect_request(environ, start_response):
+                    print({
+                        "ip": environ.get("REMOTE_ADDR"),
+                        "scheme": environ.get("wsgi.url_scheme")
+                    })
+                    return original_handler(environ, start_response)
 
-            client.get(
-                "/socket.io/?EIO=4&transport=polling",
-                headers={
-                    "X-Forwarded-For": "203.0.113.10",
-                    "X-Forwarded-Proto": "https"
-                }
-            )
-            """,
+                socketio.server.handle_request = inspect_request
+
+                client.get(
+                    "/socket.io/?EIO=4&transport=polling",
+                    headers={
+                        "X-Forwarded-For": "203.0.113.10",
+                        "X-Forwarded-Proto": "https"
+                    }
+                )
+            """),
         ],
         cwd=BACKEND_DIRECTORY,
         env=environment,

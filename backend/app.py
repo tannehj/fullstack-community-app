@@ -67,12 +67,7 @@ if is_production and trusted_proxy_count == 0:
         "TRUSTED_PROXY_COUNT must be at least 1 in production"
     )
 
-if trusted_proxy_count:
-    app.wsgi_app = ProxyFix(
-        app.wsgi_app,
-        x_for=trusted_proxy_count,
-        x_proto=trusted_proxy_count
-    )
+
 
 frontend_origin = os.environ.get("FRONTEND_ORIGIN")
 
@@ -89,6 +84,13 @@ CORS(app,
      supports_credentials=True)
 
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=allowed_origins + ["http://localhost:5173", "http://127.0.0.1:5173"] if not is_production else allowed_origins)
+
+if trusted_proxy_count:
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app,
+        x_for=trusted_proxy_count,
+        x_proto=trusted_proxy_count
+    )
 
 @socketio.on("connect")
 def community_connect(auth=None):

@@ -23,20 +23,28 @@ function Community() {
   const [animated, setAnimated] = useState({})
   const [live, setLive] = useState(false)
   const [repliesByStory, setRepliesByStory] = useState({})
+  const [replyPulses, setReplyPulses] = useState({})
   const replyCache = useRef(new Set())
+  const replyVersions = useRef(new Map())
+  const pulseTimers = useRef(new Map())
   const updateReplies = useCallback((id, value) => {
+    replyVersions.current.set(id, (replyVersions.current.get(id) || 0) + 1)
     setRepliesByStory(previous => ({ ...previous, [id]: typeof value === 'function' ? value(previous[id] || []) : value }))
   }, [])
+  const refreshReplies = useCallback(async id => {
+    const version = replyVersions.current.get(id) || 0
+    const data = await apiRequest(`/stories/${id}/replies`)
+    if (version === (replyVersions.current.get(id) || 0)) updateReplies(id, data)
+    else return refreshReplies(id)
+  }, [updateReplies])
   useEffect(() => {
     if (!user) return
     for (const story of stories) {
       if (replyCache.current.has(story.id)) continue
       replyCache.current.add(story.id)
-      apiRequest(`/stories/${story.id}/replies`).then(data => {
-        setRepliesByStory(previous => Object.hasOwn(previous, story.id) ? previous : { ...previous, [story.id]: data })
-      }).catch(() => replyCache.current.delete(story.id))
+      refreshReplies(story.id).catch(() => replyCache.current.delete(story.id))
     }
-  }, [user, stories])
+  }, [user, stories, refreshReplies])
   const seen = useRef(new Set())
   const timers = useRef(new Map())
   const revision = useRef(0)

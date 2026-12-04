@@ -20,7 +20,7 @@ load_dotenv() #lRead the .env file and make
 
 
 frontend_directory = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "frontend")
+    os.path.join(os.path.dirname(__file__), "..", "frontend-react", "dist")
 )
 
 app = Flask(

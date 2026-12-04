@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api.js'
+import StoryReplies from './StoryReplies.jsx'
 import Login from './Login.jsx'
 import { io } from 'socket.io-client'
 import CommunityNetwork from './CommunityNetwork.jsx'
@@ -21,6 +22,21 @@ function Community() {
   const [selection, setSelection] = useState(null)
   const [animated, setAnimated] = useState({})
   const [live, setLive] = useState(false)
+  const [repliesByStory, setRepliesByStory] = useState({})
+  const replyCache = useRef(new Set())
+  const updateReplies = useCallback((id, value) => {
+    setRepliesByStory(previous => ({ ...previous, [id]: typeof value === 'function' ? value(previous[id] || []) : value }))
+  }, [])
+  useEffect(() => {
+    if (!user) return
+    for (const story of stories) {
+      if (replyCache.current.has(story.id)) continue
+      replyCache.current.add(story.id)
+      apiRequest(`/stories/${story.id}/replies`).then(data => {
+        setRepliesByStory(previous => Object.hasOwn(previous, story.id) ? previous : { ...previous, [story.id]: data })
+      }).catch(() => replyCache.current.delete(story.id))
+    }
+  }, [user, stories])
   const seen = useRef(new Set())
   const timers = useRef(new Map())
   const revision = useRef(0)
@@ -193,7 +209,7 @@ function Community() {
     ) : (
       <>
         <p role="status">{live ? '● Live community' : 'Live updates disconnected'}</p>
-        <CommunityNetwork user={user} stories={stories} animated={animated} onSelect={setSelection} />
+        <CommunityNetwork user={user} stories={stories} animated={animated} repliesByStory={repliesByStory} onSelect={setSelection} />
         {selection && <div className="community-reader" role="region" aria-label="Story reader">
           <button type="button" onClick={() => { setSelection(null); setEditingId(null) }}>Close</button>
           <h3>{selection.type === 'person' ? selection.name + ' — stories' : 'Story'}</h3>
@@ -237,6 +253,7 @@ function Community() {
               </button>
             </div>
           )}
+          <StoryReplies storyId={story.id} user={user} replies={repliesByStory[story.id] || []} onChange={updateReplies} />
         </article>
       ))}
         </div>}

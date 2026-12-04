@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from './api.js'
 
-export default function StoryReplies({ storyId, user, replies, onChange }) {
+export default function StoryReplies({ storyId, user, replies, onChange, refreshReplies }) {
   const [message, setMessage] = useState('')
   const [parent, setParent] = useState(null)
   const [editing, setEditing] = useState(null)
@@ -11,15 +11,13 @@ export default function StoryReplies({ storyId, user, replies, onChange }) {
 
   useEffect(() => {
     let cancelled = false
-    apiRequest(`/stories/${storyId}/replies`).then(data => {
-      if (!cancelled) onChange(storyId, data)
-    }).catch(err => {
+    refreshReplies(storyId).catch(err => {
       if (!cancelled) setError(err.message)
     }).finally(() => {
       if (!cancelled) setLoading(false)
     })
     return () => { cancelled = true }
-  }, [storyId, onChange])
+  }, [storyId, refreshReplies])
 
   function reset() {
     setMessage('')
@@ -43,6 +41,7 @@ export default function StoryReplies({ storyId, user, replies, onChange }) {
         ? previous.map(reply => reply.id === result.id ? result : reply)
         : [...previous.filter(reply => reply.id !== result.id), result])
       reset()
+      await refreshReplies(storyId)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -58,6 +57,7 @@ export default function StoryReplies({ storyId, user, replies, onChange }) {
       const result = await apiRequest(`/replies/${reply.id}`, { method: 'DELETE' })
       onChange(storyId, previous => previous.map(item => item.id === result.id ? result : item))
       if (editing === reply.id || parent?.id === reply.id) reset()
+      await refreshReplies(storyId)
     } catch (err) {
       setError(err.message)
     } finally {

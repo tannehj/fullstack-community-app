@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api.js'
+import StoryReplies from './StoryReplies.jsx'
 import Login from './Login.jsx'
 import { io } from 'socket.io-client'
 import CommunityNetwork from './CommunityNetwork.jsx'
@@ -21,6 +22,29 @@ function Community() {
   const [selection, setSelection] = useState(null)
   const [animated, setAnimated] = useState({})
   const [live, setLive] = useState(false)
+  const [repliesByStory, setRepliesByStory] = useState({})
+  const [replyPulses, setReplyPulses] = useState({})
+  const replyCache = useRef(new Set())
+  const replyVersions = useRef(new Map())
+  const pulseTimers = useRef(new Map())
+  const updateReplies = useCallback((id, value) => {
+    replyVersions.current.set(id, (replyVersions.current.get(id) || 0) + 1)
+    setRepliesByStory(previous => ({ ...previous, [id]: typeof value === 'function' ? value(previous[id] || []) : value }))
+  }, [])
+  const refreshReplies = useCallback(async id => {
+    const version = replyVersions.current.get(id) || 0
+    const data = await apiRequest(`/stories/${id}/replies`)
+    if (version === (replyVersions.current.get(id) || 0)) updateReplies(id, data)
+    else return refreshReplies(id)
+  }, [updateReplies])
+  useEffect(() => {
+    if (!user) return
+    for (const story of stories) {
+      if (replyCache.current.has(story.id)) continue
+      replyCache.current.add(story.id)
+      refreshReplies(story.id).catch(() => replyCache.current.delete(story.id))
+    }
+  }, [user, stories, refreshReplies])
   const seen = useRef(new Set())
   const timers = useRef(new Map())
   const revision = useRef(0)
@@ -79,7 +103,27 @@ function Community() {
         if (!cancelled) setIsLoadingStories(false)
       }
     }
-    socket.on('connect', () => { setLive(true); loadStories() })
+    socket.on('connect', () => { setLive(true); replyCache.current.clear(); loadStories() })
+    function receiveReply(reply, created = false) {
+      updateReplies(reply.story_id, previous => {
+        const existing = previous.find(item => item.id === reply.id)
+        if (existing?.deleted_at && !reply.deleted_at) return previous
+        return [...previous.filter(item => item.id !== reply.id), reply]
+          .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)
+      })
+      refreshReplies(reply.story_id).catch(() => replyCache.current.delete(reply.story_id))
+      if (created) {
+        setReplyPulses(previous => ({ ...previous, [reply.story_id]: reply }))
+        clearTimeout(pulseTimers.current.get(reply.story_id))
+        pulseTimers.current.set(reply.story_id, setTimeout(() => {
+          setReplyPulses(previous => { const next = { ...previous }; delete next[reply.story_id]; return next })
+          pulseTimers.current.delete(reply.story_id)
+        }, 1600))
+      }
+    }
+    socket.on('reply_created', reply => receiveReply(reply, true))
+    socket.on('reply_updated', reply => receiveReply(reply))
+    socket.on('reply_deleted', reply => receiveReply(reply))
     socket.on('disconnect', () => setLive(false))
     socket.on('connect_error', () => setLive(false))
     socket.on('story_created', receiveStory)
@@ -94,7 +138,7 @@ function Community() {
     loadStories()
     socket.connect()
     const pending = timers.current
-    return () => { cancelled = true; socket.disconnect(); pending.forEach(clearTimeout); pending.clear() }
+    return () => { cancelled = true; socket.disconnect(); pending.forEach(clearTimeout); pending.clear(); pulseTimers.current.forEach(clearTimeout); pulseTimers.current.clear() }
   }, [user])
 
   async function handlePost(event) {
@@ -193,7 +237,7 @@ function Community() {
     ) : (
       <>
         <p role="status">{live ? '● Live community' : 'Live updates disconnected'}</p>
-        <CommunityNetwork user={user} stories={stories} animated={animated} onSelect={setSelection} />
+        <CommunityNetwork user={user} stories={stories} animated={animated} repliesByStory={repliesByStory} replyPulses={replyPulses} onSelect={setSelection} />
         {selection && <div className="community-reader" role="region" aria-label="Story reader">
           <button type="button" onClick={() => { setSelection(null); setEditingId(null) }}>Close</button>
           <h3>{selection.type === 'person' ? selection.name + ' — stories' : 'Story'}</h3>
@@ -237,6 +281,7 @@ function Community() {
               </button>
             </div>
           )}
+          <StoryReplies storyId={story.id} user={user} replies={repliesByStory[story.id] || []} onChange={updateReplies} refreshReplies={refreshReplies} />
         </article>
       ))}
         </div>}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide } from 'd3-force'
 
-export default function CommunityNetwork({ user, stories, animated, onSelect }) {
+export default function CommunityNetwork({ user, stories, animated, repliesByStory, replyPulses, onSelect }) {
   const container = useRef(null)
   const [width, setWidth] = useState(760)
   const [viewportHeight, setViewportHeight] = useState(window.innerHeight)
@@ -40,6 +40,7 @@ export default function CommunityNetwork({ user, stories, animated, onSelect }) 
     })
     return { nodes, links }
   }, [people, width, height])
+  const count = id => repliesByStory[id]?.filter(reply => !reply.deleted_at).length
   const activate = (event, selection) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(selection) } }
   return <div ref={container} className="community-network">
     <svg viewBox={`0 0 ${width} ${height}`} aria-label="Community story network">
@@ -50,11 +51,15 @@ export default function CommunityNetwork({ user, stories, animated, onSelect }) 
         const other = edge ? (edge.source.id === node.id ? edge.target : edge.source) : { x: node.x, y: node.y + 120 }
         const x = node.x + (other.x - node.x) * .38
         const y = node.y + (other.y - node.y) * .38
+        const pulse = latest && replyPulses[latest.id]
+        const sender = pulse && layout.nodes.find(item => item.id === pulse.user_id)
+        const origin = sender && sender.id !== node.id ? sender : node
         const person = { type: 'person', id: node.id, name: node.name }
         return <g key={node.id}>
           {latest && animated[latest.id] && <line key={latest.id} x1={node.x} y1={node.y} x2={x} y2={y} className="network-pulse" pathLength="1" />}
-          {latest && <g key={latest.id} transform={`translate(${x},${y})`} className="network-click" role="button" tabIndex="0" aria-label={`Read story by ${node.name}`} onClick={() => onSelect({ type: 'story', id: latest.id })} onKeyDown={event => activate(event, { type: 'story', id: latest.id })}>
-            <g className={animated[latest.id] ? 'network-emerge' : ''}><rect x="-54" y="-13" width="108" height="26" rx="13" className="network-bubble" /><text textAnchor="middle" y="4" className="network-preview">{latest.story.slice(0, 13)}{latest.story.length > 13 ? '…' : ''}</text></g>
+          {pulse && <line key={`reply-${pulse.id}`} x1={origin.x} y1={origin.y} x2={x} y2={y} className="network-pulse" pathLength="1" />}
+          {latest && <g key={latest.id} transform={`translate(${x},${y})`} className="network-click" role="button" tabIndex="0" aria-label={`Read story by ${node.name}, ${count(latest.id) ?? "unknown number of"} replies`} onClick={() => onSelect({ type: 'story', id: latest.id })} onKeyDown={event => activate(event, { type: 'story', id: latest.id })}>
+            <g className={animated[latest.id] ? 'network-emerge' : ''}><rect x="-54" y="-13" width="108" height="40" rx="13" className="network-bubble" /><text textAnchor="middle" y="4" className="network-preview">{latest.story.slice(0, 13)}{latest.story.length > 13 ? '…' : ''}</text><text textAnchor="middle" y="19" className="network-reply-count">{count(latest.id) ?? '…'} replies</text></g>
           </g>}
           <g transform={`translate(${node.x},${node.y})`} className="network-click" role="button" tabIndex="0" aria-label={`Read all stories by ${node.name}`} onClick={() => onSelect(person)} onKeyDown={event => activate(event, person)}>
             <circle r="25" fill={['#747B56','#96764B','#C47746','#CF9693','#323B2A'][i % 5]} /><circle cy="-6" r="7" fill="#F7F3E9" /><path d="M-13 13 Q-13 3 0 3 Q13 3 13 13Z" fill="#F7F3E9" /><text y="40" textAnchor="middle" className="network-name">{node.name.slice(0, 14)}</text>
@@ -63,6 +68,6 @@ export default function CommunityNetwork({ user, stories, animated, onSelect }) 
       })}
     </svg>
     <p className="network-hint">Select a person to read all their stories, or a bubble to read one.</p>
-    <div className="network-story-index" aria-label="All community stories">{stories.map(story => <button key={story.id} type="button" onClick={() => onSelect({ type: 'story', id: story.id })}>{story.name}: {story.story.slice(0, 45)}</button>)}</div>
+    <div className="network-story-index" aria-label="All community stories">{stories.map(story => <button key={story.id} type="button" onClick={() => onSelect({ type: 'story', id: story.id })}>{story.name}: {story.story.slice(0, 45)} · {count(story.id) ?? '…'} replies</button>)}</div>
   </div>
 }

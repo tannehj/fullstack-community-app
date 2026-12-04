@@ -728,7 +728,9 @@ def story_replies(story_id):
             """, (story_id, user_id, parent_id, message.strip()))
             row = cursor.fetchone() + (user[0],)
             conn.commit()
-            return jsonify(reply_payload(row)), 201
+            payload = reply_payload(row)
+            socketio.emit("reply_created", payload, to="community")
+            return jsonify(payload), 201
     finally:
         conn.close()
 
@@ -784,7 +786,9 @@ def modify_reply(reply_id):
 
             row = cursor.fetchone() + (user[0],)
             conn.commit()
-            return jsonify(reply_payload(row)), 200
+            payload = reply_payload(row)
+            socketio.emit("reply_deleted" if request.method == "DELETE" else "reply_updated", payload, to="community")
+            return jsonify(payload), 200
     finally:
         conn.close()
 

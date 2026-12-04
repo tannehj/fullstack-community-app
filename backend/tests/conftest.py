@@ -30,6 +30,7 @@ def drop_test_schema():
         cursor.execute(
             """
             DROP TABLE IF EXISTS
+                replies,
                 login_rate_limits,
                 stories,
                 users,
@@ -61,7 +62,7 @@ def clean_database(database_schema):
         cursor = conn.cursor()
         cursor.execute(
             """
-            TRUNCATE login_rate_limits, stories, users
+            TRUNCATE replies,login_rate_limits, stories, users
             RESTART IDENTITY CASCADE
             """
         )

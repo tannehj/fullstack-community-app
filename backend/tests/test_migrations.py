@@ -20,6 +20,7 @@ def test_migrations_create_schema_and_are_idempotent():
                 to_regclass('public.users'),
                 to_regclass('public.stories'),
                 to_regclass('public.login_rate_limits'),
+                to_regclass('public.replies'),
                 to_regclass('public.schema_migrations')
             """
         )
@@ -35,6 +36,7 @@ def test_migrations_create_schema_and_are_idempotent():
         "users",
         "stories",
         "login_rate_limits",
+        "replies",
         "schema_migrations",
     )
-    assert migration_count == 2
+    assert migration_count == 3

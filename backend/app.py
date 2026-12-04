@@ -11,6 +11,8 @@ from dotenv import load_dotenv
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask import session
+from flask_socketio import SocketIO, join_room
+from resources import resources
 
 load_dotenv() #lRead the .env file and make
 #those variables available to my program.
@@ -18,7 +20,7 @@ load_dotenv() #lRead the .env file and make
 
 
 frontend_directory = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "frontend")
+    os.path.join(os.path.dirname(__file__), "..", "frontend-react", "dist")
 )
 
 app = Flask(
@@ -33,6 +35,7 @@ if not secret_key:
     raise RuntimeError("SECRET_KEY environment variable is required")
 
 app.secret_key = secret_key
+app.register_blueprint(resources)
 
 is_production = os.getenv("APP_ENV", "development").lower() == "production"
 
@@ -64,12 +67,7 @@ if is_production and trusted_proxy_count == 0:
         "TRUSTED_PROXY_COUNT must be at least 1 in production"
     )
 
-if trusted_proxy_count:
-    app.wsgi_app = ProxyFix(
-        app.wsgi_app,
-        x_for=trusted_proxy_count,
-        x_proto=trusted_proxy_count
-    )
+
 
 frontend_origin = os.environ.get("FRONTEND_ORIGIN")
 
@@ -84,6 +82,37 @@ if frontend_origin:
 CORS(app,
      origins=allowed_origins,
      supports_credentials=True)
+
+socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=allowed_origins + ["http://localhost:5173", "http://127.0.0.1:5173"] if not is_production else allowed_origins)
+
+if trusted_proxy_count:
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app,
+        x_for=trusted_proxy_count,
+        x_proto=trusted_proxy_count
+    )
+
+# Support the same API URLs with or without the Vite development proxy.
+class ApiPrefixMiddleware:
+    def __init__(self, application):
+        self.application = application
+
+    def __call__(self, environ, start_response):
+        path = environ.get("PATH_INFO", "")
+        if path.startswith("/api/") and path != "/api/":
+            environ = environ.copy()
+            environ["PATH_INFO"] = path[4:]
+        return self.application(environ, start_response)
+
+
+app.wsgi_app = ApiPrefixMiddleware(app.wsgi_app)
+
+@socketio.on("connect")
+def community_connect(auth=None):
+    if not session.get("user_id"):
+        return False
+    join_room("community")
+    join_room(f"user:{session['user_id']}")
 
 LOGIN_ACCOUNT_ATTEMPT_LIMIT = 10
 LOGIN_IP_ATTEMPT_LIMIT = 30
@@ -347,13 +376,15 @@ def create_story():
      conn.commit()
      conn.close()
 
-     return jsonify({
+     payload = {
     "id": new_story[0],
     "name": registered_name[0],
     "story": new_story[1],
     "created_at": new_story[2].isoformat(),
     "user_id":new_story[3]
-}), 201
+     }
+     socketio.emit("story_created", payload, to="community")
+     return jsonify(payload), 201
 
 @app.route("/register", methods=["POST"])
 def register():
@@ -482,7 +513,10 @@ def app_login():
 @app.route("/logout", methods=["POST"])
 
 def logout():
-    session.pop("user_id", None)
+    user_id = session.pop("user_id", None)
+    if user_id:
+        for sid, _ in list(socketio.server.manager.get_participants("/", f"user:{user_id}")):
+            socketio.server.disconnect(sid, namespace="/")
     return jsonify({"message": "Logged out successfully"}), 200
 
 @app.route("/current-user", methods=["GET"])
@@ -548,6 +582,7 @@ def delete_story(story_id):
     conn.commit()
     conn.close()
 
+    socketio.emit("story_deleted", {"id": story_id}, to="community")
     return jsonify({"message": "Story deleted"}), 200
 
 @app.route("/stories/<int:story_id>", methods=["PATCH"])
@@ -612,12 +647,14 @@ def update_story(story_id):
         updated_story = cursor.fetchone()
         conn.commit()
 
-        return jsonify({
+        payload = {
             "id": updated_story[0],
             "story": updated_story[1],
-            "created_at": updated_story[2],
+            "created_at": updated_story[2].isoformat(),
             "user_id": updated_story[3]
-        }), 200
+        }
+        socketio.emit("story_updated", payload, to="community")
+        return jsonify(payload), 200
 
     except Exception:
         conn.rollback()
@@ -633,5 +670,143 @@ def update_story(story_id):
 
 
 
+
+# Threaded reply API
+def reply_payload(row):
+    return {
+        "id": row[0], "story_id": row[1], "user_id": row[2],
+        "parent_reply_id": row[3],
+        "message": None if row[6] else row[4],
+        "created_at": row[5].isoformat(),
+        "deleted_at": row[6].isoformat() if row[6] else None,
+        "name": row[7]
+    }
+
+
+@app.route("/stories/<int:story_id>/replies", methods=["GET", "POST"])
+def story_replies(story_id):
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"error": "User not authenticated"}), 401
+
+    if request.method == "POST":
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"error": "Request body must be a valid JSON object"}), 400
+        message = data.get("message")
+        if not isinstance(message, str) or not 1 <= len(message.strip()) <= 500:
+            return jsonify({"error": "Reply must be between 1 and 500 characters"}), 400
+        parent_id = data.get("parent_reply_id")
+        if parent_id is not None and (
+            type(parent_id) is not int or not 1 <= parent_id <= 2147483647
+        ):
+            return jsonify({"error": "Invalid parent reply ID"}), 400
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT name FROM users WHERE id = %s FOR KEY SHARE", (user_id,))
+            user = cursor.fetchone()
+            if not user:
+                session.pop("user_id", None)
+                return jsonify({"error": "User not authenticated"}), 401
+            cursor.execute("SELECT id FROM stories WHERE id = %s FOR KEY SHARE", (story_id,))
+            if not cursor.fetchone():
+                return jsonify({"error": "Story not found"}), 404
+
+            if request.method == "GET":
+                cursor.execute("""
+                    SELECT r.id, r.story_id, r.user_id, r.parent_reply_id,
+                           r.message, r.created_at, r.deleted_at, u.name
+                    FROM replies r JOIN users u ON u.id = r.user_id
+                    WHERE r.story_id = %s
+                    ORDER BY r.created_at, r.id
+                """, (story_id,))
+                return jsonify([reply_payload(row) for row in cursor.fetchall()]), 200
+
+            if parent_id is not None:
+                cursor.execute("""
+                    SELECT parent_reply_id, deleted_at FROM replies
+                    WHERE id = %s AND story_id = %s FOR UPDATE
+                """, (parent_id, story_id))
+                parent = cursor.fetchone()
+                if not parent:
+                    return jsonify({"error": "Parent reply not found in this story"}), 404
+                if parent[0] is not None or parent[1] is not None:
+                    return jsonify({"error": "Cannot reply to a nested or deleted reply"}), 400
+
+            cursor.execute("""
+                INSERT INTO replies (story_id, user_id, parent_reply_id, message)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id, story_id, user_id, parent_reply_id,
+                          message, created_at, deleted_at
+            """, (story_id, user_id, parent_id, message.strip()))
+            row = cursor.fetchone() + (user[0],)
+            conn.commit()
+            payload = reply_payload(row)
+            socketio.emit("reply_created", payload, to="community")
+            return jsonify(payload), 201
+    finally:
+        conn.close()
+
+
+@app.route("/replies/<int:reply_id>", methods=["PATCH", "DELETE"])
+def modify_reply(reply_id):
+    user_id = session.get("user_id")
+    if not user_id:
+        return jsonify({"error": "User not authenticated"}), 401
+
+    if request.method == "PATCH":
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"error": "Request body must be a valid JSON object"}), 400
+        message = data.get("message")
+        if not isinstance(message, str) or not 1 <= len(message.strip()) <= 500:
+            return jsonify({"error": "Reply must be between 1 and 500 characters"}), 400
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT name FROM users WHERE id = %s FOR KEY SHARE", (user_id,))
+            user = cursor.fetchone()
+            if not user:
+                session.pop("user_id", None)
+                return jsonify({"error": "User not authenticated"}), 401
+
+            cursor.execute("""
+                SELECT user_id, deleted_at FROM replies WHERE id = %s FOR UPDATE
+            """, (reply_id,))
+            reply = cursor.fetchone()
+            if not reply:
+                return jsonify({"error": "Reply not found"}), 404
+            if reply[0] != user_id:
+                return jsonify({"error": "Not authorized to modify this reply"}), 403
+            if reply[1] is not None:
+                return jsonify({"error": "Reply has been deleted"}), 404
+
+            if request.method == "DELETE":
+                cursor.execute("""
+                    UPDATE replies SET deleted_at = CURRENT_TIMESTAMP,
+                        message = '[Deleted]'
+                    WHERE id = %s
+                    RETURNING id, story_id, user_id, parent_reply_id,
+                              message, created_at, deleted_at
+                """, (reply_id,))
+            else:
+                cursor.execute("""
+                    UPDATE replies SET message = %s WHERE id = %s
+                    RETURNING id, story_id, user_id, parent_reply_id,
+                              message, created_at, deleted_at
+                """, (message.strip(), reply_id))
+
+            row = cursor.fetchone() + (user[0],)
+            conn.commit()
+            payload = reply_payload(row)
+            socketio.emit("reply_deleted" if request.method == "DELETE" else "reply_updated", payload, to="community")
+            return jsonify(payload), 200
+    finally:
+        conn.close()
+
+
 if __name__== "__main__":
-     app.run(debug=True, port=5000)
+     socketio.run(app, debug=True, port=5000, allow_unsafe_werkzeug=True)

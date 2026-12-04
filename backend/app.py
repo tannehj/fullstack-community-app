@@ -92,6 +92,21 @@ if trusted_proxy_count:
         x_proto=trusted_proxy_count
     )
 
+# Support the same API URLs with or without the Vite development proxy.
+class ApiPrefixMiddleware:
+    def __init__(self, application):
+        self.application = application
+
+    def __call__(self, environ, start_response):
+        path = environ.get("PATH_INFO", "")
+        if path.startswith("/api/") and path != "/api/":
+            environ = environ.copy()
+            environ["PATH_INFO"] = path[4:]
+        return self.application(environ, start_response)
+
+
+app.wsgi_app = ApiPrefixMiddleware(app.wsgi_app)
+
 @socketio.on("connect")
 def community_connect(auth=None):
     if not session.get("user_id"):

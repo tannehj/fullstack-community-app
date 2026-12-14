@@ -807,6 +807,35 @@ def modify_reply(reply_id):
     finally:
         conn.close()
 
+@app.route("/discovery/categories",methods=["GET"])
+def get_discovery_category():
+    conn=get_db_connection()
+
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                SELECT id, slug, title, description, icon_key, sort_order
+                FROM discovery_categories
+                WHERE is_active = TRUE
+                ORDER BY sort_order, id
+            """)
+            rows = cursor.fetchall()
+
+        categories = [
+            {
+                "id": row[0],
+                "slug": row[1],
+                "title": row[2],
+                "description": row[3],
+                "icon_key": row[4],
+                "sort_order": row[5],
+            }
+            for row in rows
+        ]
+
+        return jsonify(categories), 200
+    finally:
+        conn.close()
 
 if __name__== "__main__":
      socketio.run(app, debug=True, port=5000, allow_unsafe_werkzeug=True)

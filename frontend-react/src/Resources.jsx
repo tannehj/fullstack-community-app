@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { apiRequest } from './api.js'
 import Welcome from './Welcome.jsx'
 
@@ -11,6 +11,28 @@ function Resources() {
   const [source, setSource] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isReaderOpen, setIsReaderOpen] = useState(false)
+
+  const [categories, setCategories]=useState([])
+  const [categoryError,setCategoryError]=useState('')
+  const [isLoadingCategories,setIsLoadingCategories]=useState(true)
+   
+  useEffect(()=>{
+    async function loadCategories() {
+      try{
+        const data=await apiRequest('/discovery/categories')
+        setCategories(data)
+      }catch{
+        setCategoryError("could not load categories")
+      }finally{
+        setIsLoadingCategories(false)
+      }
+      }
+        loadCategories()
+  },[])
+
+
+
+
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -47,11 +69,40 @@ function Resources() {
     }
   }
 
+  
+
   if (showWelcome) {
     return <Welcome onGetStarted={() => setShowWelcome(false)} />
   }
 
   return (
+    <> 
+     {/* Put the search UI here */}
+     {/* topic category cards ui  */}
+     <section aria-label="Discover categories">
+      {isLoadingCategories && <p role="status">Loading categories…</p>}
+      {categoryError && <p role="alert">{categoryError}</p>}
+
+      {!isLoadingCategories && !categoryError && (
+        <div className="discovery-category-grid">
+          {categories.map((category) => (
+            <article className="discovery-category-card" key={category.id}>
+              <span 
+                    className="discovery-category-icon" 
+                    data-icon={category.icon_key}
+                    aria-hidden="true"
+                
+               />
+            <div className="discovery-category-title-description">
+              <h3>{category.title}</h3>
+              <p>{category.description}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+       )}
+    </section>
+
     <section aria-labelledby="resources-heading">
       <h2 id="resources-heading">Resources</h2>
       <p>
@@ -142,6 +193,7 @@ function Resources() {
         </article>
       )}
     </section>
+    </>
   )
 }
 

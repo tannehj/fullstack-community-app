@@ -65,6 +65,7 @@ function Resources() {
         </p>
         <div className="resource-input-row">
           <input
+            className="form-input"
             id="resource-url"
             type="url"
             inputMode="url"
@@ -80,8 +81,8 @@ function Resources() {
             disabled={isLoading}
             required
           />
-          <button type="submit" disabled={isLoading}>
-            {isLoading ? 'Loading source…' : 'Load source'}
+          <button className="primary-button" type="submit" disabled={isLoading}>
+            {isLoading ? 'Loading source…' : 'Summary'}
           </button>
         </div>
         <p id="resource-availability" className="resource-note">
@@ -123,7 +124,7 @@ function Resources() {
           )}
           <button
             type="button"
-            className="share-story-button"
+            className="primary-button"
             aria-expanded={isReaderOpen}
             aria-controls="resource-reader"
             onClick={() => setIsReaderOpen(!isReaderOpen)}

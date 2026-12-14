@@ -1,15 +1,8 @@
 .hub-welcome {
-  --hub-cream: #E7E1D2;
-  --hub-forest: #323B2A;
-  --hub-walnut: #493429;
-  --hub-terracotta: #C47746;
-  --hub-bronze: #96764B;
-  --hub-olive: #747B56;
-  --hub-rose: #CF9693;
   min-width: 0;
   background: var(--hub-cream);
   color: var(--hub-walnut);
-  font-family: Arial, sans-serif;
+  font-family: var(--hub-font-body);
 }
 
 .hub-welcome section {
@@ -22,7 +15,7 @@
 
 .hub-welcome h2 {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--hub-font-heading);
   font-weight: 400;
   line-height: 1.08;
   letter-spacing: -0.035em;

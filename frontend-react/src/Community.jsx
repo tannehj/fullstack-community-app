@@ -294,7 +294,7 @@ function Community() {
       <button
   type="button"
   disabled={isSaving || isLoadingStories || Boolean(storiesError)}
-  className="share-story-button"
+  className="primary-button share-story-button"
   aria-expanded={isFormOpen}
   aria-controls="story-form"
   onClick={() => setIsFormOpen(!isFormOpen)}
@@ -308,6 +308,7 @@ function Community() {
     <label htmlFor="story-text">Your story</label>
 
     <textarea
+      className="form-input"
       id="story-text"
       name="story"
       value={storyText}

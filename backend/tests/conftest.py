@@ -34,7 +34,9 @@ def drop_test_schema():
                 login_rate_limits,
                 stories,
                 users,
+                discovery_categories,
                 schema_migrations
+                
             CASCADE
             """
         )

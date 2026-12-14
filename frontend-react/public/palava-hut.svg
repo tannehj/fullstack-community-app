@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Liberian Palava Hut</title>
+  <desc id="desc">A standalone illustration of a round Liberian Palava Hut, with a steep thatched roof, timber posts, low clay walls, and a raised wooden platform.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF8EB"/>
+      <stop offset="1" stop-color="#F2E2CB"/>
+    </linearGradient>
+    <linearGradient id="thatch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E0AD61"/>
+      <stop offset=".52" stop-color="#C48645"/>
+      <stop offset="1" stop-color="#965A35"/>
+    </linearGradient>
+    <linearGradient id="clay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D5995D"/>
+      <stop offset="1" stop-color="#AA6D45"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#986A43"/>
+      <stop offset="1" stop-color="#60432F"/>
+    </linearGradient>
+    <pattern id="straw" width="22" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">
+      <path d="M1 3l13 7M-4 12l13 6M13-2l12 6M13 11l12 6" fill="none" stroke="#F5D18A" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>
+      <path d="M7 0l5 3M3 15l7 2" fill="none" stroke="#754A2F" stroke-width="1.4" stroke-linecap="round" opacity=".48"/>
+    </pattern>
+    <pattern id="clayTexture" width="28" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r="1.4" fill="#F3C68B" opacity=".52"/>
+      <circle cx="20" cy="17" r="1.2" fill="#76482F" opacity=".24"/>
+      <path d="M12 4l4 1M2 20l5-1" stroke="#F3C68B" stroke-width="1.2" opacity=".38"/>
+    </pattern>
+    <filter id="shadow" x="-25%" y="-20%" width="150%" height="155%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+      <feOffset dy="7"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".2"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="iconClip"><rect width="512" height="512" rx="108"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#iconClip)">
+    <rect width="512" height="512" fill="url(#background)"/>
+    <ellipse cx="256" cy="431" rx="165" ry="18" fill="#5A4937" opacity=".13"/>
+
+    <g filter="url(#shadow)" stroke-linejoin="round">
+      <!-- Raised round timber platform and short stilts -->
+      <path d="M139 367h16v53h-16zm67 8h14v51h-14zm137-8h16v53h-16zm-67 8h14v51h-14z" fill="#654832" stroke="#4C3829" stroke-width="3"/>
+      <path d="M105 369Q256 324 407 369v21Q256 439 105 390z" fill="url(#wood)" stroke="#553D2B" stroke-width="5"/>
+      <path d="M111 374Q256 334 401 374" fill="none" stroke="#D2A06B" stroke-width="4" opacity=".85"/>
+      <path d="M119 389Q256 431 393 389" fill="none" stroke="#4E3828" stroke-width="3" opacity=".7"/>
+
+      <!-- Back and side portions of the low, rounded clay wall; the wide front remains open -->
+      <path d="M142 273Q256 315 370 273v74Q256 391 142 347z" fill="url(#clay)" stroke="#794D32" stroke-width="5"/>
+      <path d="M142 273Q256 315 370 273v74Q256 391 142 347z" fill="url(#clayTexture)" opacity=".85"/>
+      <!-- Low front wall sections leave a generous open entrance -->
+      <path d="M126 286Q159 302 206 309v51q-45-8-80-27z" fill="url(#clay)" stroke="#794D32" stroke-width="5"/>
+      <path d="M126 286Q159 302 206 309v51q-45-8-80-27z" fill="url(#clayTexture)" opacity=".72"/>
+      <path d="M306 309q47-7 80-23v47q-35 19-80 27z" fill="url(#clay)" stroke="#794D32" stroke-width="5"/>
+      <path d="M306 309q47-7 80-23v47q-35 19-80 27z" fill="url(#clayTexture)" opacity=".72"/>
+      <path d="M134 300q34 16 69 21m103-21q37-6 66-21" fill="none" stroke="#F0C58D" stroke-width="3" opacity=".62"/>
+      <!-- Open entry threshold -->
+      <path d="M205 361q51 17 102 0v10q-51 19-102 0z" fill="#805739" stroke="#5B402D" stroke-width="3"/>
+
+      <!-- Timber uprights support the broad roof -->
+      <path d="M125 244h17v135h-17zm54 5h14v130h-14zm177-5h17v135h-17zm-54 5h14v130h-14z" fill="url(#wood)" stroke="#573E2C" stroke-width="4"/>
+      <path d="M132 254v115m54-110v107m177-112v115m-54-110v107" fill="none" stroke="#D4A16B" stroke-width="3" opacity=".62"/>
+
+      <!-- Deep, steep conical thatched roof -->
+      <path d="M73 257Q118 228 158 190 211 140 256 112q45 28 98 78 40 38 85 67-10 24-32 34-151-39-302 0-22-10-32-34z" fill="url(#thatch)" stroke="#69462E" stroke-width="7"/>
+      <path d="M73 257Q118 228 158 190 211 140 256 112q45 28 98 78 40 38 85 67-10 24-32 34-151-39-302 0-22-10-32-34z" fill="url(#straw)" opacity=".96"/>
+      <!-- Radial thatch bundles and layered eaves -->
+      <path d="M88 260q168-53 336 0M108 240q148-50 296 0M143 207q113-45 226 0M187 168q69-36 138 0" fill="none" stroke="#F6D28E" stroke-width="4" opacity=".86"/>
+      <path d="M256 118v154m-46-125 28 127m64-127-28 127m-116-92 47 95m141-95-47 95" fill="none" stroke="#E7B568" stroke-width="3" opacity=".72"/>
+      <path d="M84 270q172 39 344 0" fill="none" stroke="#754A2F" stroke-width="7"/>
+      <path d="M92 279q164 36 328 0" fill="none" stroke="#E0AD65" stroke-width="4"/>
+      <!-- Simple woven roof cap -->
+      <path d="M243 119q13-21 26 0l-5 12h-16z" fill="#795033" stroke="#563D2B" stroke-width="3"/>
+    </g>
+  </g>
+</svg>
